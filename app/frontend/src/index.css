@@ -1,0 +1,11 @@
+/* Page-wide base styles. Light only, so every study participant sees the same screen. */
+:root {
+  color-scheme: light;
+  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+  color: #1f2328;
+  background: #f6f8fa;
+}
+
+body {
+  margin: 0;
+}

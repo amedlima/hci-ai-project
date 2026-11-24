@@ -1,0 +1,399 @@
+/* Page layout: two columns that fill the window, summary left (2 parts), document right (3 parts) */
+.task-screen {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 16px;
+  height: 100vh;
+  padding: 16px;
+  box-sizing: border-box;
+}
+
+/* Each column scrolls on its own, so the summary stays visible while reading a long document */
+.task-column {
+  overflow-y: auto;
+}
+
+/* Document column: set buttons and tabs stay fixed at the top, only the document below them scrolls */
+.document-column {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.document-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0; /* lets the panel shrink so its document area can scroll */
+}
+
+/* Set buttons: active set = blue fill, bold, tick mark (not colour alone) */
+.set-selector {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.set-button {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 6px 12px;
+  border: 1px solid #d1d9e0;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #1f2328;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.set-button:hover {
+  background: #f6f8fa;
+}
+
+.set-button.active {
+  border-color: #0969da;
+  background: #0969da;
+  color: #ffffff;
+}
+
+.set-button:focus-visible {
+  outline: 2px solid #0969da;
+  outline-offset: 2px;
+}
+
+.set-label {
+  font-weight: 600;
+  font-size: 0.9em;
+}
+
+.set-client {
+  max-width: 100%;
+  font-size: 0.75em;
+  opacity: 0.85;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.document-scroll {
+  flex: 1;
+  overflow-y: auto;
+}
+
+/* Document tabs: active tab = white, bold, coloured bar on top (not colour alone) */
+.document-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: -1px; /* tabs sit on the document's top border */
+}
+
+.document-tab {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid #d1d9e0;
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  background: #eaeef2;
+  color: #59636e;
+  font: inherit;
+  font-size: 0.9em;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis; /* long titles end in "…" */
+  cursor: pointer;
+}
+
+.document-tab:hover {
+  background: #f6f8fa;
+}
+
+.document-tab.active {
+  background: #ffffff;
+  color: #1f2328;
+  font-weight: 600;
+  box-shadow: inset 0 3px 0 #0969da;
+}
+
+.document-tab:focus-visible {
+  outline: 2px solid #0969da;
+  outline-offset: -2px;
+}
+
+/* Final decision buttons, bottom right under the document */
+.final-decision {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 12px;
+}
+
+/* Small popup after submitting, bottom right above the buttons: icon + text + border, not colour alone */
+.toast {
+  position: fixed;
+  right: 16px;
+  bottom: 72px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px 10px 16px;
+  border: 1px solid;
+  border-radius: 6px;
+  font-weight: 600;
+  box-shadow: 0 8px 24px rgba(31, 35, 40, 0.2);
+}
+
+.toast.success {
+  border-color: #1a7f37;
+  background: #dafbe1;
+  color: #116329;
+}
+
+.toast.error {
+  border-color: #d1242f;
+  background: #ffebe9;
+  color: #a40e26;
+}
+
+.toast-close {
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 1.2em;
+  cursor: pointer;
+}
+
+/* Condition buttons, top left above the summary */
+.condition-selector {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.condition-button {
+  padding: 6px 14px;
+  border: 1px solid #d1d9e0;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #1f2328;
+  font: inherit;
+  font-size: 0.9em;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.condition-button:hover {
+  background: #f6f8fa;
+}
+
+.condition-button.active {
+  border-color: #0969da;
+  background: #0969da;
+  color: #ffffff;
+}
+
+.condition-button:focus-visible {
+  outline: 2px solid #0969da;
+  outline-offset: 2px;
+}
+
+.decision-button {
+  padding: 8px 18px;
+  border: 1px solid #d1d9e0;
+  border-radius: 6px;
+  background: #f6f8fa;
+  color: #1f2328;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.decision-button:hover {
+  background: #eaeef2;
+}
+
+.decision-button.sign-off {
+  border-color: #1a7f37;
+  background: #1f883d;
+  color: #ffffff;
+}
+
+.decision-button.sign-off:hover {
+  background: #1a7f37;
+}
+
+.decision-button.reject {
+  border-color: #d1242f;
+  background: #ffffff;
+  color: #d1242f;
+}
+
+.decision-button.reject:hover {
+  background: #ffebe9;
+}
+
+.decision-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.decision-button:focus-visible {
+  outline: 2px solid #0969da;
+  outline-offset: 2px;
+}
+
+/* Reject window: dark backdrop over the whole page, white box in the middle */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(31, 35, 40, 0.5);
+}
+
+.modal {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 520px;
+  padding: 24px;
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: 0 8px 24px rgba(31, 35, 40, 0.25);
+}
+
+.modal h2 {
+  margin: 0;
+  font-size: 1.25em;
+}
+
+.modal textarea {
+  padding: 8px;
+  border: 1px solid #d1d9e0;
+  border-radius: 6px;
+  font: inherit;
+  resize: vertical;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* White "file" boxes, like a Markdown file on GitHub */
+.summary-view,
+.document-view {
+  padding: 32px 40px;
+  border: 1px solid #d1d9e0;
+  border-radius: 6px;
+}
+
+/* "DRAFT - not approved" label: icon + text + border, not colour alone */
+.markdown-body .summary-status {
+  display: inline-block;
+  padding: 2px 10px;
+  border: 1px solid #9a6700;
+  border-radius: 999px;
+  color: #7d4e00;
+  background: #fff8c5;
+  font-size: 0.85em;
+  font-weight: 600;
+}
+
+/* Condition B: hint line above the summary */
+.markdown-body .summary-hint {
+  color: #59636e;
+  font-size: 0.9em;
+}
+
+/* Condition B: each sentence is clickable text */
+.claim-sentence {
+  cursor: pointer;
+}
+
+.claim-sentence:hover {
+  text-decoration: underline dotted;
+}
+
+/* Selected sentence: yellow + underline (not colour alone) */
+.claim-sentence.selected {
+  background: #fff1a8;
+  text-decoration: underline;
+  text-decoration-color: #bf8700;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.claim-sentence:focus-visible {
+  outline: 2px solid #0969da;
+  outline-offset: 2px;
+}
+
+/* Source links shown after the selected sentence */
+.source-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+.source-link {
+  padding: 1px 8px;
+  border: 1px solid #0969da;
+  border-radius: 999px;
+  background: #ddf4ff;
+  color: #0969da;
+  font: inherit;
+  font-size: 0.75em;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.source-link:hover {
+  background: #b6e3ff;
+}
+
+.source-link:focus-visible {
+  outline: 2px solid #0969da;
+  outline-offset: 2px;
+}
+
+/* Source rows/paragraphs in the document: yellow + a dark-yellow bar on the left (not colour alone) */
+.markdown-body tr.source-highlight td,
+.markdown-body p.source-highlight {
+  background: #fff1a8;
+}
+
+.markdown-body tr.source-highlight td:first-child {
+  box-shadow: inset 4px 0 0 #bf8700;
+}
+
+.markdown-body p.source-highlight {
+  padding: 4px 8px;
+  box-shadow: inset 4px 0 0 #bf8700;
+}
+
+/* On narrow screens, stack the columns instead */
+@media (max-width: 900px) {
+  .task-screen {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+
+  .document-column,
+  .document-scroll {
+    overflow: visible;
+  }
+}
