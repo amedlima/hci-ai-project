@@ -3,3 +3,4 @@ dist/
 .venv/
 __pycache__/
 app/backend/data/submissions.json
+app/backend/data/audit_log.json

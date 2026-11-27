@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Literal
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 api = FastAPI()
 
@@ -18,6 +18,12 @@ api.add_middleware(
 backend_dir = Path(__file__).resolve().parent.parent
 content_dir = backend_dir / "data" / "content"  # Stores the path leading to the (.json) files
 submissions_file = backend_dir / "data" / "submissions.json"  # Our JSON "database" of sign-offs and rejections
+audit_log_file = backend_dir / "data" / "audit_log.json"      # Every interaction a participant makes, one entry each
+
+# Create the two files as empty lists if they do not exist yet, so the first write never fails
+for log_file in (submissions_file, audit_log_file):
+    if not log_file.exists():
+        log_file.write_text("[]", encoding="utf-8")
 
 
 existing_sets = ["practice", "set1", "set2", "set3"]
@@ -117,14 +123,49 @@ def condition_view(set_id: str, condition: str):
     raise HTTPException(status_code=404, detail=f"Condition {condition} is not available yet")
 
 
+# Writing to our JSON files (submissions.json and audit_log.json):
+file_lock = threading.Lock() # Stops two requests from writing a file at the same moment
+
+
+def append_to_json_list(path, id_field, fields): # Adds one entry to the list in a JSON file and returns it
+    with file_lock:
+        with open(path, "r", encoding="utf-8") as file:
+            entries = json.load(file)
+
+        # Next ID = last ID + 1, or 1 if the file is still empty
+        next_id = entries[-1][id_field] + 1 if entries else 1
+
+        entry = {id_field: next_id, **fields}
+        entries.append(entry)
+
+        with open(path, "w", encoding="utf-8") as file:
+            json.dump(entries, file, indent=2)
+
+    return entry
+
+
+def now_utc(): # The server's clock, e.g. "2026-11-27T14:03:12.481+00:00"
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+
+
+# Participant IDs look like P01, P02 ... (P00 for testing). The pattern stops anyone typing a name (SR-04).
+ParticipantId = Field(pattern=r"^P\d{2}$")
+
+
 # Saving sign-offs and rejections:
+class ClaimJudgement(BaseModel): # What the participant decided about one sentence of the summary
+    claim_id: str
+    judgement: Literal["correct", "incorrect"] | None  # None = the participant did not mark this sentence
+    corrected_text: str | None = None                   # Only for "incorrect": the sentence as the participant rewrote it
+
+
 class Submission(BaseModel): # The shape of the JSON body React sends. FastAPI rejects anything else with a 422.
+    participant_id: str = ParticipantId
     set_id: str
     condition: str
     status: Literal["sign_off", "reject"]  # Only these two values are allowed
     message: str | None = None             # The rejection reason, None for a sign-off
-
-submissions_lock = threading.Lock() # Stops two requests from writing the file at the same moment
+    claims: list[ClaimJudgement]           # One entry per sentence of the summary
 
 
 @api.post('/api/submissions') # Appends one submission to submissions.json and returns the saved entry
@@ -136,24 +177,51 @@ def create_submission(submission: Submission):
     if submission.status == "reject" and message == "":
         raise HTTPException(status_code=422, detail="A rejection needs a reason")
 
-    with submissions_lock:
-        with open(submissions_file, "r", encoding="utf-8") as file:
-            submissions = json.load(file)
+    # Every sentence of this set must be sent exactly once, and nothing else, so the file can be scored later
+    expected_ids = {claim["claim_id"] for claim in loaded_sets[submission.set_id]["claims"]}
+    sent_ids = [claim.claim_id for claim in submission.claims]
+    if sorted(sent_ids) != sorted(expected_ids):
+        raise HTTPException(status_code=422, detail="The sentence judgements do not match this set")
 
-        # Next ID = last ID + 1, or 1 if the file is still empty
-        next_id = submissions[-1]["submission_id"] + 1 if submissions else 1
+    claims = []
+    for claim in submission.claims:
+        corrected = (claim.corrected_text or "").strip()
+        claims.append({
+            "claim_id": claim.claim_id,
+            "judgement": claim.judgement,
+            # Keep the correction only for an incorrect sentence that was actually rewritten
+            "corrected_text": corrected if claim.judgement == "incorrect" and corrected else None,
+        })
 
-        entry = {
-            "submission_id": next_id,
-            "set_id": submission.set_id,
-            "condition": submission.condition,
-            "status": submission.status,
-            "message": message if submission.status == "reject" else None,
-            "submitted_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        }
-        submissions.append(entry)
+    return append_to_json_list(submissions_file, "submission_id", {
+        "participant_id": submission.participant_id,
+        "set_id": submission.set_id,
+        "condition": submission.condition,
+        "status": submission.status,
+        "message": message if submission.status == "reject" else None,
+        "claims": claims,
+        "submitted_at": now_utc(),
+    })
 
-        with open(submissions_file, "w", encoding="utf-8") as file:
-            json.dump(submissions, file, indent=2)
 
-    return entry
+# Logging every interaction (audit_log.json):
+class AuditEvent(BaseModel):
+    participant_id: str = ParticipantId
+    set_id: str | None = None     # None for events outside a task, e.g. "session_started"
+    condition: str | None = None
+    event: str = Field(min_length=1, max_length=64)  # e.g. "sentence_selected", "marked_incorrect"
+    details: dict = {}            # Extra facts about the event, e.g. {"claim_id": "S1-C02"}
+    client_time: str              # When it happened in the browser (ISO time), so the order is exact
+
+
+@api.post('/api/audit') # Appends one event to audit_log.json and returns the saved entry
+def create_audit_event(event: AuditEvent):
+    return append_to_json_list(audit_log_file, "event_id", {
+        "participant_id": event.participant_id,
+        "set_id": event.set_id,
+        "condition": event.condition,
+        "event": event.event,
+        "details": event.details,
+        "client_time": event.client_time,
+        "logged_at": now_utc(),   # When the server received it
+    })

@@ -385,6 +385,153 @@
   box-shadow: inset 4px 0 0 #bf8700;
 }
 
+/* Participant ID screen: the form box in the middle of the window */
+.participant-screen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 16px;
+  box-sizing: border-box;
+}
+
+.participant-input {
+  padding: 8px;
+  border: 1px solid #d1d9e0;
+  border-radius: 6px;
+  font: inherit;
+  text-transform: uppercase;
+}
+
+.participant-help {
+  margin: 0;
+  color: #59636e;
+  font-size: 0.85em;
+}
+
+/* Condition buttons and participant ID on one line above the summary */
+.task-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.task-toolbar .condition-selector {
+  margin-bottom: 0;
+}
+
+.participant-badge {
+  color: #59636e;
+  font-size: 0.9em;
+}
+
+/* Sentence judged correct: green + ✓ icon (not colour alone) */
+.claim-sentence.judged-correct {
+  background: #dafbe1;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+/* Sentence judged incorrect: red + strike-through + ✕ icon (not colour alone) */
+.claim-sentence.judged-incorrect {
+  background: #ffebe9;
+  text-decoration: line-through;
+  text-decoration-color: #d1242f;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+/* Selected and already judged: keep the judgement's look and add the selection underline */
+.claim-sentence.selected.judged-correct {
+  text-decoration: underline;
+  text-decoration-color: #1a7f37;
+}
+
+.claim-sentence.selected.judged-incorrect {
+  text-decoration-line: underline line-through;
+}
+
+/* The participant's corrected wording, shown after a sentence marked incorrect */
+.claim-correction {
+  margin-left: 4px;
+  padding: 0 4px;
+  border-bottom: 2px solid #1a7f37;
+  font-style: italic;
+}
+
+/* Buttons and correction box under the selected sentence (a <span> shown as a block) */
+.claim-actions {
+  display: block;
+  margin: 8px 0 12px;
+  padding: 10px 12px;
+  border: 1px solid #d1d9e0;
+  border-radius: 6px;
+  background: #f6f8fa;
+}
+
+.claim-action-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.claim-action {
+  padding: 4px 12px;
+  border: 1px solid #d1d9e0;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #1f2328;
+  font: inherit;
+  font-size: 0.9em;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.claim-action.correct.active {
+  border-color: #1a7f37;
+  background: #1f883d;
+  color: #ffffff;
+}
+
+.claim-action.incorrect.active {
+  border-color: #d1242f;
+  background: #d1242f;
+  color: #ffffff;
+}
+
+.claim-action:focus-visible {
+  outline: 2px solid #0969da;
+  outline-offset: 2px;
+}
+
+.claim-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+  font-size: 0.9em;
+}
+
+.claim-edit textarea {
+  padding: 8px;
+  border: 1px solid #d1d9e0;
+  border-radius: 6px;
+  font: inherit;
+  resize: vertical;
+}
+
+/* Text for screen readers only */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
 /* On narrow screens, stack the columns instead */
 @media (max-width: 900px) {
   .task-screen {

@@ -4,7 +4,9 @@ import { API_BASE } from '../../api.js'
 // The two final-decision buttons in the lower right corner: Sign off and Reject.
 // Reject opens a small window where the reviewer must write a reason.
 // Both send a submission to the backend, which appends it to backend/data/submissions.json.
-function FinalDecision({ setId, condition }) {
+// claims = one { claim_id, judgement, corrected_text } per sentence, sent with every submission.
+// onLog(event, details) logs to audit_log.json (TaskScreen adds the participant, set and condition).
+function FinalDecision({ participantId, setId, condition, claims, onLog }) {
   const [isRejectOpen, setIsRejectOpen] = useState(false) // is the reject window showing?
   const [reason, setReason] = useState('')                // what the reviewer has typed so far
   const [notice, setNotice] = useState(null)              // the small popup: { kind: 'success' | 'error', text }
@@ -24,13 +26,17 @@ function FinalDecision({ setId, condition }) {
       const response = await fetch(`${API_BASE}/api/submissions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ set_id: setId, condition, status, message }),
+        body: JSON.stringify({ participant_id: participantId, set_id: setId, condition, status, message, claims }),
       })
       const json = await response.json()
       if (!response.ok) {
-        setNotice({ kind: 'error', text: `✕ Could not save: ${json.detail}` })
+        // FastAPI's 422 for a wrong body shape is a list of problems, not a sentence
+        const detail = typeof json.detail === 'string' ? json.detail : 'the data was not accepted'
+        setNotice({ kind: 'error', text: `✕ Could not save: ${detail}` })
+        onLog('submission_failed', { status, detail })
         return false
       }
+      onLog('submission_saved', { status, submission_id: json.submission_id })
       setNotice({
         kind: 'success',
         text: status === 'sign_off' ? '✓ Sign-off submitted successfully.' : '✓ Rejection submitted successfully.',
@@ -38,6 +44,7 @@ function FinalDecision({ setId, condition }) {
       return true
     } catch {
       setNotice({ kind: 'error', text: '✕ Could not reach the backend. Is it running on port 8000?' })
+      onLog('submission_failed', { status, detail: 'backend unreachable' })
       return false
     } finally {
       setIsSending(false)
@@ -45,20 +52,24 @@ function FinalDecision({ setId, condition }) {
   }
 
   function handleSignOff() {
+    onLog('sign_off_clicked')
     sendSubmission('sign_off', null)
   }
 
   function openReject() {
     setReason('')
     setIsRejectOpen(true)
+    onLog('reject_opened')
   }
 
   function closeReject() {
     setIsRejectOpen(false)
+    onLog('reject_cancelled')
   }
 
   async function handleRejectSubmit(event) {
     event.preventDefault() // stop the browser from reloading the page on form submit
+    onLog('reject_submitted', { reason: reason.trim() })
     const saved = await sendSubmission('reject', reason.trim())
     if (saved) setIsRejectOpen(false) // on failure keep the window open so the reason is not lost
   }
