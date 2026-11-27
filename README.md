@@ -79,6 +79,7 @@ We use AI tools in this project as allowed by the course. This table states whic
 | AI tool | Supporting the research documents | `Research/` | Hashir Sarfaraz Mian |
 | Claude  | Synthetic client documents | `study-materials/` | Muslima Akhmedova |
 | Claude  | Storyboard, the design document | `Design/` | Muslima Akhmedova |
+| Claude Code | Mostly assisted with React when writing the Front end and helped with creating CSS style sheets | `app/` | Alexandr Tichonov |  
 
 
 ## Licence
