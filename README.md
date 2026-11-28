@@ -54,9 +54,62 @@ Roles and individual contributions are on the wiki [Contributions](../../wiki/Co
 
 ## Requirements and installation
 
-The prototype does not exist yet. This section will be completed with prototype v1 and will cover: required software and versions, how to install, how to compile, how to run, how to reproduce the analysis, and an example of expected output.
+The code for the prototype is located within the [`implementation/`](./implementation) directory, because the frontend is written in React.js and the backend (FastAPI) is written in Python, the project can be ran locally on local host.  
 
-Tested on an Ubuntu lab computer: not yet.
+Tested on an Ubuntu lab computer: Not Yet.
+
+## Required Software
+| Software | Version | Used for |
+|---|---|---|
+| Git | any recent version | Downloading the repository |
+| [uv](https://docs.astral.sh/uv/) | any recent version | Installs Python 3.12 and the backend packages, and runs the backend |
+| [Node.js](https://nodejs.org/) | 22.12 or newer (LTS) | Installs and runs the frontend (Vite needs Node 20.19+ or 22.12+) |
+| A web browser | Chrome, Firefox or Safari | Using the prototype |
+
+## Setup Instructions
+
+**1. Download the repository**
+```bash
+git clone https://github.com/amedlima/hci-ai-project.git
+cd hci-ai-project
+```
+
+**2. Install the backend**
+```bash
+cd implementation/backend
+uv sync                     # creates .venv with Python 3.12 and the exact package versions from uv.lock
+```
+
+**3. Install the frontend**
+```bash
+cd implementation/frontend
+npm ci                      # installs the exact package versions from package-lock.json
+```
+There is no separate compile step: the frontend is compiled by Vite when it starts.
+
+### Running the prototype
+
+The backend and the frontend each need their own Terminal window, and both must stay open while the prototype is used.
+
+**Terminal 1: backend**
+
+```bash
+cd hci-ai-project/implementation/backend
+uv run uvicorn app.main:api --reload
+```
+
+It is ready when it prints `Uvicorn running on http://127.0.0.1:8000`.
+
+**Terminal 2: frontend** (open a new terminal window)
+
+```bash
+cd hci-ai-project/implementation/frontend
+npm run dev
+```
+
+It is ready when it prints `Local: http://localhost:5173/`.
+
+**Open http://localhost:5173 in the browser.** To stop either part, press `Ctrl+C` in its Terminal window.
 
 ## What is simulated
 
