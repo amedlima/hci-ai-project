@@ -98,6 +98,44 @@ def condition_b_view(data): # Condition A + the source rows behind every sentenc
     return view
 
 
+def condition_c_view(data): # Condition C: the summary as claim cards, each with its sources and the agent's confidence cue.
+    claims = []
+    for claim in data["claims"]: # claims are already stored in summary order (order 1, 2, 3 ...)
+        sources = []
+        for source in claim["sources"]:
+            sources.append({
+                "doc_id": source["doc_id"],
+                "element_id": source["element_id"],   # the row/paragraph id in the document
+                "section_ref": source["section_ref"], # e.g. "D1 §1"
+                "label": source["label"],             # e.g. "Number of employees"
+            })
+        claims.append({
+            "claim_id": claim["claim_id"],
+            "order": claim["order"],
+            "text": claim["text"],
+            "sources": sources,
+            "cue": {
+                "status": claim["cue"]["status"],         # "Supported", "Uncertain" or "Discrepancy"
+                "confidence": claim["cue"]["confidence"], # "High", "Medium" or "Low"
+                "note": claim["cue"]["note"],             # the agent's short note
+                "check_hint": claim["cue"]["check_hint"], # "Spot-check", "Check" or "Check first"
+            },
+        })
+
+    # The same documents as A and B
+    documents = condition_a_view(data)["documents"]
+
+    return {
+        "set_id": data["set_id"],
+        "client": data["client"],
+        "condition": "C",
+        "task_instruction": data["task_instruction"],
+        "summary": {"status": data["summary"]["status"]}, # only the "DRAFT" label: C has no prose
+        "claims": claims,
+        "documents": documents,
+    }
+
+
 # API endpoits we use to get data from the documents:
 @api.get('/api/sets') # Returns [{"set_id": string, "label": string, "client": string}]                                                                          
 def sets():
@@ -118,9 +156,10 @@ def condition_view(set_id: str, condition: str):
         return condition_a_view(data)
     if condition == "B":
         return condition_b_view(data)
+    if condition == "C":
+        return condition_c_view(data)
 
-    # Conditions B and C get their own view functions later
-    raise HTTPException(status_code=404, detail=f"Condition {condition} is not available yet")
+    raise HTTPException(status_code=404, detail=f"Unknown condition: {condition}")
 
 
 # Writing to our JSON files (submissions.json and audit_log.json):
@@ -225,3 +264,24 @@ def create_audit_event(event: AuditEvent):
         "client_time": event.client_time,
         "logged_at": now_utc(),   # When the server received it
     })
+
+
+@api.get('/api/audit/{participant_id}/{set_id}/{condition}') # Returns the logged events of one task, oldest first
+def read_audit_events(participant_id: str, set_id: str, condition: str):
+    with file_lock:
+        with open(audit_log_file, "r", encoding="utf-8") as file:
+            entries = json.load(file)
+
+    events = [
+        entry for entry in entries
+        if entry["participant_id"] == participant_id
+        and entry["set_id"] == set_id
+        and entry["condition"] == condition
+    ]
+
+    # Only the latest attempt: start from the last time this task was opened
+    # (switching condition or set and coming back opens the task again and starts it fresh)
+    starts = [index for index, entry in enumerate(events) if entry["event"] == "task_opened"]
+    if starts:
+        events = events[starts[-1]:]
+    return events

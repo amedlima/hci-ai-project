@@ -5,17 +5,20 @@ import { API_BASE } from '../../api.js'
 // Reject opens a small window where the reviewer must write a reason.
 // Both send a submission to the backend, which appends it to backend/data/submissions.json.
 // claims = one { claim_id, judgement, corrected_text } per sentence, sent with every submission.
+// undecidedClaims = Condition C's claims without a decision yet. While it is not empty, Sign off is
+// blocked with a message (the sign-off gate, SR-01). A and B always pass an empty list.
 // onLog(event, details) logs to audit_log.json (TaskScreen adds the participant, set and condition).
-function FinalDecision({ participantId, setId, condition, claims, onLog }) {
+function FinalDecision({ participantId, setId, condition, claims, undecidedClaims = [], onLog }) {
   const [isRejectOpen, setIsRejectOpen] = useState(false) // is the reject window showing?
   const [reason, setReason] = useState('')                // what the reviewer has typed so far
   const [notice, setNotice] = useState(null)              // the small popup: { kind: 'success' | 'error', text }
   const [isSending, setIsSending] = useState(false)       // true while waiting for the backend
 
-  // Hide the popup by itself after 3 seconds. Clicking a button again restarts the timer.
+  // Hide the popup by itself after 3 seconds (errors after 6, as they take longer to read).
+  // Clicking a button again restarts the timer.
   useEffect(() => {
     if (!notice) return
-    const timer = setTimeout(() => setNotice(null), 3000)
+    const timer = setTimeout(() => setNotice(null), notice.kind === 'error' ? 6000 : 3000)
     return () => clearTimeout(timer) // cancel the old timer if a new popup replaces this one
   }, [notice])
 
@@ -53,6 +56,19 @@ function FinalDecision({ participantId, setId, condition, claims, onLog }) {
 
   function handleSignOff() {
     onLog('sign_off_clicked')
+
+    // Condition C sign-off gate: every claim must be approved or rejected first
+    if (undecidedClaims.length > 0) {
+      const numbers = undecidedClaims.map((claim) => claim.order).join(', ')
+      const count = undecidedClaims.length === 1 ? '1 claim has' : `${undecidedClaims.length} claims have`
+      setNotice({
+        kind: 'error',
+        text: `✕ You cannot sign off yet: ${count} no decision (claim ${numbers}). Approve or reject every claim first.`,
+      })
+      onLog('signoff_blocked', { undecided_claim_ids: undecidedClaims.map((claim) => claim.claim_id) })
+      return
+    }
+
     sendSubmission('sign_off', null)
   }
 
