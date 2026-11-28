@@ -6,6 +6,9 @@ import FinalDecision from './FinalDecision.jsx'
 import SetSelector from './SetSelector.jsx'
 import SummaryProse from '../ConditionA/SummaryProse.jsx'
 import SummaryWithSources from '../ConditionB/SummaryWithSources.jsx'
+import AuditLog from '../ConditionC/AuditLog.jsx'
+import ClaimDetail from '../ConditionC/ClaimDetail.jsx'
+import ClaimQueue from '../ConditionC/ClaimQueue.jsx'
 
 // Loads one set for one condition from the backend and shows it:
 // the AI summary on the left; the set buttons, document tabs and document on the right.
@@ -18,7 +21,8 @@ function TaskScreen({ participantId, condition, onSelectCondition, setId, sets, 
   const [activeDocId, setActiveDocId] = useState(null) // which document tab is open (null = first one)
   const [selectedClaimId, setSelectedClaimId] = useState(null) // the clicked sentence, or null
   const [judgements, setJudgements] = useState({}) // { claim_id: { status: 'correct'|'incorrect', correctedText, loggedText } }
-  const [scrollTarget, setScrollTarget] = useState(null) // Condition B: { elementId, count } of the row to scroll to
+  const [scrollTarget, setScrollTarget] = useState(null) // B and C: { elementId, count } of the row to scroll to
+  const [isAuditOpen, setIsAuditOpen] = useState(false) // Condition C: is the audit log window showing?
 
   useEffect(() => {
     let ignore = false // set to true if this request becomes outdated (see the return below)
@@ -31,7 +35,26 @@ function TaskScreen({ participantId, condition, onSelectCondition, setId, sets, 
         if (response.ok) {
           setData(json)
           // Logged here (not earlier) so StrictMode's second run does not log it twice
-          logEvent({ participant_id: participantId, set_id: setId, condition, event: 'task_opened' })
+          const where = { participant_id: participantId, set_id: setId, condition }
+          logEvent({ ...where, event: 'task_opened' })
+
+          // Condition C: start with the first claim card selected and its first source shown.
+          // Logged as automatic, so the analysis can tell it apart from the participant's own clicks.
+          if (condition === 'C' && json.claims.length > 0) {
+            const first = json.claims[0]
+            setSelectedClaimId(first.claim_id)
+            logEvent({ ...where, event: 'sentence_selected', details: { claim_id: first.claim_id, automatic: true } })
+            const source = first.sources[0]
+            if (source) {
+              setActiveDocId(source.doc_id)
+              setScrollTarget({ elementId: source.element_id, count: 1 })
+              logEvent({
+                ...where,
+                event: 'source_opened',
+                details: { claim_id: first.claim_id, doc_id: source.doc_id, element_id: source.element_id, automatic: true },
+              })
+            }
+          }
         } else {
           setError(json.detail) // FastAPI puts its error message in "detail"
         }
@@ -57,6 +80,17 @@ function TaskScreen({ participantId, condition, onSelectCondition, setId, sets, 
     logEvent({ participant_id: participantId, set_id: setId, condition, event, details })
   }
 
+  // Condition C: the "Audit log" button in the bottom left corner, and the window's Close button
+  function openAuditLog() {
+    setIsAuditOpen(true)
+    log('audit_log_opened')
+  }
+
+  function closeAuditLog() {
+    setIsAuditOpen(false)
+    log('audit_log_closed')
+  }
+
   // A document tab was clicked
   function selectDoc(docId) {
     setActiveDocId(docId)
@@ -71,9 +105,11 @@ function TaskScreen({ participantId, condition, onSelectCondition, setId, sets, 
     log('source_opened', { claim_id: claimId, doc_id: source.doc_id, element_id: source.element_id, automatic })
   }
 
-  // Clicking a sentence selects it (B: and opens its first source); clicking it again unselects it
+  // Clicking a sentence selects it (B and C: and opens its first source); clicking it again unselects it.
+  // In C a claim card always stays selected, so the middle column is never empty.
   function selectSentence(sentence) {
     if (selectedClaimId === sentence.claim_id) {
+      if (condition === 'C') return
       setSelectedClaimId(null)
       log('sentence_deselected', { claim_id: sentence.claim_id })
       return
@@ -136,8 +172,9 @@ function TaskScreen({ participantId, condition, onSelectCondition, setId, sets, 
   // Until a tab has been clicked, show the first document
   const shownDocId = activeDocId ?? data.documents[0].doc_id
 
-  // Every sentence of the summary in order, and the one that is selected
-  const allSentences = data.summary.paragraphs.flat()
+  // Every sentence (claim) of the summary in order, and the one that is selected.
+  // A and B get them as paragraphs of prose; C gets them as a flat list of claim cards.
+  const allSentences = condition === 'C' ? data.claims : data.summary.paragraphs.flat()
   const selectedSentence = allSentences.find((sentence) => sentence.claim_id === selectedClaimId)
 
   // The rows to highlight in yellow: every source of the selected sentence (only B has sources)
@@ -153,6 +190,10 @@ function TaskScreen({ participantId, condition, onSelectCondition, setId, sets, 
     }
   })
 
+  // Condition C sign-off gate: the claims without a decision yet (always empty in A and B,
+  // so sign-off is never blocked there)
+  const undecidedClaims = condition === 'C' ? data.claims.filter((claim) => !judgements[claim.claim_id]) : []
+
   // The same four callbacks for the buttons under the selected sentence, in A and B
   const claimHandlers = {
     onMarkCorrect: markCorrect,
@@ -162,7 +203,8 @@ function TaskScreen({ participantId, condition, onSelectCondition, setId, sets, 
   }
 
   return (
-    <main className="task-screen">
+    // C has three columns (claim cards | selected claim | documents); A and B have two
+    <main className={condition === 'C' ? 'task-screen three-columns' : 'task-screen'}>
       <section className="task-column">
         <div className="task-toolbar">
           <ConditionSelector activeCondition={condition} onSelect={onSelectCondition} />
@@ -189,7 +231,33 @@ function TaskScreen({ participantId, condition, onSelectCondition, setId, sets, 
             claimHandlers={claimHandlers}
           />
         )}
+        {condition === 'C' && (
+          <ClaimQueue
+            status={data.summary.status}
+            claims={data.claims}
+            selectedClaimId={selectedClaimId}
+            judgements={judgements}
+            onSelectClaim={selectSentence}
+          />
+        )}
       </section>
+
+      {/* Condition C only: the middle column with the selected claim and the Approve / Reject and edit buttons */}
+      {condition === 'C' && (
+        <section className="task-column">
+          {selectedSentence ? (
+            <ClaimDetail
+              claim={selectedSentence}
+              total={data.claims.length}
+              judgement={judgements[selectedSentence.claim_id]}
+              onOpenSource={openSource}
+              {...claimHandlers}
+            />
+          ) : (
+            <p className="claim-detail-empty">Select a claim card to review it.</p>
+          )}
+        </section>
+      )}
 
       <section className="task-column document-column">
         <SetSelector sets={sets} activeSetId={setId} onSelect={onSelectSet} />
@@ -204,9 +272,29 @@ function TaskScreen({ participantId, condition, onSelectCondition, setId, sets, 
           setId={setId}
           condition={condition}
           claims={claimsForSubmission}
+          undecidedClaims={undecidedClaims}
           onLog={log}
         />
       </section>
+
+      {/* Condition C only: the audit log button (bottom left corner) and its window */}
+      {condition === 'C' && (
+        <button type="button" className="decision-button audit-log-button" onClick={openAuditLog}>
+          ☰ Audit log
+        </button>
+      )}
+      {condition === 'C' && isAuditOpen && (
+        <AuditLog
+          participantId={participantId}
+          setId={setId}
+          condition={condition}
+          client={data.client}
+          claims={data.claims}
+          judgements={judgements}
+          documents={data.documents}
+          onClose={closeAuditLog}
+        />
+      )}
     </main>
   )
 }
