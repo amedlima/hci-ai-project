@@ -54,7 +54,7 @@ Roles and individual contributions are on the wiki [Contributions](../../wiki/Co
 
 ## Requirements and installation
 
-The code for the prototype is located within the [`implementation/`](./implementation) directory, because the frontend is written in React.js and the backend (FastAPI) is written in Python, the project can be ran locally on local host.  
+The code for the prototype is located within the [`implementation/`](./implementation) directory, because the frontend is written in React.js and the backend (FastAPI) is written in Python, the project can be ran on localhost.  
 
 Tested on an Ubuntu lab computer: Not Yet.
 
