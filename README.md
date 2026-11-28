@@ -29,7 +29,7 @@ We run a within-subject study: every participant tries every condition, in count
 | Research and requirements | Done |
 | Design: sketches, storyboard, wireframes, low-fidelity prototype tested with 2 people | Done |
 | Study materials: synthetic client documents and AI summaries | Done |
-| Prototype v1 (web app) | Starts in week 4 |
+| Prototype v1 (web app) | Done |
 | User study and analysis | Planned for weeks 6–7 |
 
 ## Repository contents
@@ -37,7 +37,7 @@ We run a within-subject study: every participant tries every condition, in count
 | Folder | Contents |
 |---|---|
 | [`Research/`](./Research) | [Literature review](./Research/literature_review.md), [analysis of existing solutions](./Research/analysis_of_existing_solutions.md), [secondary user research](./Research/secondary_user_research_analysis.md), [user requirements](./Research/user_requirements.md) |
-| [`Design/`](./Design) | [Design document](./Design/design.md): alternatives, storyboard, wireframes for Conditions A, B and C, design rationale and the low-fidelity test |
+| [`Design/`](./Design) | [Design document](./Design/design.md): alternatives, storyboard, wireframes for Conditions A, B and C, design rationale and the low-fidelity test | 
 | [`study-materials/`](./study-materials) | Synthetic client documents, AI summaries and task instructions for three client files and a practice file |
 
 ## Documentation
