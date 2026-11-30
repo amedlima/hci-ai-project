@@ -29,7 +29,7 @@ We run a within-subject study: every participant tries every condition, in count
 | Research and requirements | Done |
 | Design: sketches, storyboard, wireframes, low-fidelity prototype tested with 2 people | Done |
 | Study materials: synthetic client documents and AI summaries | Done |
-| Prototype v1 (web app) | Starts in week 4 |
+| Prototype v1 (web app) | Done |
 | User study and analysis | Planned for weeks 6–7 |
 
 ## Repository contents
@@ -37,7 +37,7 @@ We run a within-subject study: every participant tries every condition, in count
 | Folder | Contents |
 |---|---|
 | [`Research/`](./Research) | [Literature review](./Research/literature_review.md), [analysis of existing solutions](./Research/analysis_of_existing_solutions.md), [secondary user research](./Research/secondary_user_research_analysis.md), [user requirements](./Research/user_requirements.md) |
-| [`Design/`](./Design) | [Design document](./Design/design.md): alternatives, storyboard, wireframes for Conditions A, B and C, design rationale and the low-fidelity test |
+| [`Design/`](./Design) | [Design document](./Design/design.md): alternatives, storyboard, wireframes for Conditions A, B and C, design rationale and the low-fidelity test | 
 | [`study-materials/`](./study-materials) | Synthetic client documents, AI summaries and task instructions for three client files and a practice file |
 
 ## Documentation
@@ -54,9 +54,62 @@ Roles and individual contributions are on the wiki [Contributions](../../wiki/Co
 
 ## Requirements and installation
 
-The prototype does not exist yet. This section will be completed with prototype v1 and will cover: required software and versions, how to install, how to compile, how to run, how to reproduce the analysis, and an example of expected output.
+The code for the prototype is located within the [`implementation/`](./implementation) directory, because the frontend is written in React.js and the backend (FastAPI) is written in Python, the project can be ran on localhost.  
 
-Tested on an Ubuntu lab computer: not yet.
+Tested on an Ubuntu lab computer: Not Yet.
+
+## Required Software
+| Software | Version | Used for |
+|---|---|---|
+| Git | any recent version | Downloading the repository |
+| [uv](https://docs.astral.sh/uv/) | any recent version | Installs Python 3.12 and the backend packages, and runs the backend |
+| [Node.js](https://nodejs.org/) | 22.12 or newer (LTS) | Installs and runs the frontend (Vite needs Node 20.19+ or 22.12+) |
+| A web browser | Chrome, Firefox or Safari | Using the prototype |
+
+## Setup Instructions
+
+**1. Download the repository**
+```bash
+git clone https://github.com/amedlima/hci-ai-project.git
+cd hci-ai-project
+```
+
+**2. Install the backend**
+```bash
+cd implementation/backend
+uv sync                     # creates .venv with Python 3.12 and the exact package versions from uv.lock
+```
+
+**3. Install the frontend**
+```bash
+cd implementation/frontend
+npm ci                      # installs the exact package versions from package-lock.json
+```
+There is no separate compile step: the frontend is compiled by Vite when it starts.
+
+### Running the prototype
+
+The backend and the frontend each need their own Terminal window, and both must stay open while the prototype is used.
+
+**Terminal 1: backend**
+
+```bash
+cd hci-ai-project/implementation/backend
+uv run uvicorn app.main:api --reload
+```
+
+It is ready when it prints `Uvicorn running on http://127.0.0.1:8000`.
+
+**Terminal 2: frontend** (open a new terminal window)
+
+```bash
+cd hci-ai-project/implementation/frontend
+npm run dev
+```
+
+It is ready when it prints `Local: http://localhost:5173/`.
+
+**Open http://localhost:5173 in the browser.** To stop either part, press `Ctrl+C` in its Terminal window.
 
 ## What is simulated
 
@@ -79,7 +132,7 @@ We use AI tools in this project as allowed by the course. This table states whic
 | AI tool | Supporting the research documents | `Research/` | Hashir Sarfaraz Mian |
 | Claude  | Synthetic client documents | `study-materials/` | Muslima Akhmedova |
 | Claude  | Storyboard, the design document | `Design/` | Muslima Akhmedova |
-| Claude Code | [Assisted with] Frontend (React.js) and wrote the CSS stylesheets | `app/` | Alexandr Tichonov |  
+| Claude Code | [Assisted with] Frontend (React.js) and wrote the CSS stylesheets | `implementation/` | Alexandr Tichonov |  
 
 
 ## Licence
