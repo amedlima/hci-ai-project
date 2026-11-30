@@ -125,6 +125,79 @@
   outline-offset: -2px;
 }
 
+/* Condition C: the "Changes since last year" tab after D1-D4, a little wider and dashed so it
+   reads as a view built from the documents rather than another document */
+.document-tab.changes-tab {
+  flex: 1.3 1 0;
+  border-style: dashed;
+}
+
+/* Condition C: the "Changes since last year" table */
+.markdown-body .changes-intro {
+  color: #59636e;
+}
+
+.markdown-body .changes-table {
+  display: table; /* github-markdown-css makes tables blocks; a real table lets the columns share the width */
+  width: 100%;
+}
+
+.markdown-body .changes-table td {
+  vertical-align: top;
+}
+
+/* Each value is a button that looks like text with a small "D3 ↗" link after it */
+.change-value {
+  display: inline;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #1f2328;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.change-value:hover span:first-child {
+  text-decoration: underline;
+}
+
+.change-value-source {
+  margin-left: 6px;
+  color: #0969da;
+  font-size: 0.85em;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.change-value:focus-visible {
+  outline: 2px solid #0969da;
+  outline-offset: 2px;
+}
+
+/* Changed / No change: icon + text + border, not colour alone (SR-02) */
+.change-badge {
+  display: inline-block;
+  padding: 0 8px;
+  border: 1px solid;
+  border-radius: 12px;
+  font-size: 0.85em;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.change-badge.changed {
+  border-color: #9a6700;
+  background: #fff8c5;
+  color: #6b4700;
+}
+
+.change-badge.unchanged {
+  border-color: #d1d9e0;
+  background: #f6f8fa;
+  color: #59636e;
+}
+
 /* Final decision buttons, bottom right under the document */
 .final-decision {
   display: flex;
@@ -290,6 +363,31 @@
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+
+/* Condition C sign-off window: the responsibility statement and its tick box */
+.signoff-statement {
+  margin: 0;
+  padding: 12px 16px;
+  border-left: 4px solid #d1d9e0;
+  background: #f6f8fa;
+  color: #1f2328;
+  line-height: 1.5;
+}
+
+.signoff-confirm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.signoff-confirm input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  cursor: pointer;
 }
 
 /* White "file" boxes, like a Markdown file on GitHub */
@@ -539,6 +637,48 @@
   font-size: 1.1em;
 }
 
+/* "Claims (12)" on the left, the "Sort by" selector on the right of the same line */
+.claim-queue-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap; /* the selector moves under the title if the column is narrow */
+  gap: 8px;
+  margin-top: 16px;
+  margin-bottom: 16px;
+}
+
+.markdown-body .claim-queue-header .claim-queue-title {
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.claim-sort {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #59636e;
+  font-size: 0.9em;
+  font-weight: 600;
+}
+
+.claim-sort select {
+  padding: 4px 8px;
+  border: 1px solid #d1d9e0;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #1f2328;
+  font: inherit;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.claim-sort select:focus-visible {
+  outline: 2px solid #0969da;
+  outline-offset: 2px;
+}
+
 .markdown-body .claim-queue {
   display: flex;
   flex-direction: column;
@@ -747,6 +887,72 @@
   font-weight: 600;
 }
 
+/* Flagged claims: a small box before each source link, ticked once the link was clicked */
+.source-check {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid #59636e;
+  border-radius: 4px;
+  background: #ffffff;
+  font-size: 0.8em;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.source-check.opened {
+  border-color: #1a7f37;
+  background: #1a7f37;
+  color: #ffffff;
+}
+
+.markdown-body .claim-sources-required {
+  margin: 0 0 8px;
+  color: #59636e;
+  font-size: 0.9em;
+}
+
+/* Small popup under the Approve button, shown when it is clicked before every source of a
+   flagged claim was opened. It floats over the content below instead of pushing it down. */
+.claim-decision-buttons {
+  position: relative;
+}
+
+.approve-popup {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 10;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 340px;
+  padding: 8px 8px 8px 12px;
+  border: 1px solid #d1242f;
+  border-radius: 6px;
+  background: #ffebe9;
+  color: #a40e26;
+  font-size: 0.9em;
+  box-shadow: 0 8px 24px rgba(31, 35, 40, 0.2);
+}
+
+/* Little arrow pointing up at the Approve button */
+.approve-popup::before {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: 24px;
+  width: 10px;
+  height: 10px;
+  border-top: 1px solid #d1242f;
+  border-left: 1px solid #d1242f;
+  background: #ffebe9;
+  transform: rotate(45deg);
+}
+
 .claim-detail-source:focus-visible,
 .claim-undo:focus-visible {
   outline: 2px solid #0969da;
@@ -777,12 +983,87 @@
   cursor: pointer;
 }
 
-/* Condition C: "Audit log" button fixed in the bottom left corner */
-.audit-log-button {
+/* Condition C: "Audit log" and "Full summary" buttons fixed in the bottom left corner */
+.c-corner-buttons {
   position: fixed;
   left: 16px;
   bottom: 16px;
+  display: flex;
+  gap: 8px;
+}
+
+.c-corner-buttons .decision-button {
   box-shadow: 0 4px 12px rgba(31, 35, 40, 0.15);
+}
+
+/* "Back to claim cards" while the full summary is showing: pressed look + different label (not colour alone) */
+.c-corner-buttons .decision-button.active {
+  border-color: #0969da;
+  background: #ddf4ff;
+  color: #0550ae;
+}
+
+/* Condition C: the full summary in the left column */
+.markdown-body .full-summary-title {
+  margin-top: 16px;
+  font-size: 1.1em;
+}
+
+.markdown-body .full-summary-counts {
+  font-weight: 600;
+}
+
+.markdown-body .full-summary-help {
+  color: #59636e;
+  font-size: 0.9em;
+}
+
+/* The claim number before each sentence, so it can be matched to its card */
+.full-summary-number {
+  margin-right: 2px;
+  color: #59636e;
+  font-weight: 600;
+}
+
+/* Not decided yet: ○ + grey text (not colour alone) */
+.full-summary-sentence.undecided .claim-sentence {
+  color: #59636e;
+}
+
+.full-summary-undecided {
+  color: #59636e;
+}
+
+/* Under a claim's sources: link to the "Changes since last year" tab */
+.claim-compare-link {
+  display: block;
+  margin: 4px 0 8px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #0969da;
+  font: inherit;
+  font-size: 0.9em;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.claim-compare-link:hover {
+  text-decoration: underline;
+}
+
+.claim-compare-link:focus-visible {
+  outline: 2px solid #0969da;
+  outline-offset: 2px;
+}
+
+/* Changes tab: how to use the table */
+.markdown-body .changes-guidance {
+  padding: 8px 12px;
+  border-left: 4px solid #0969da;
+  background: #ddf4ff;
+  color: #1f2328;
 }
 
 /* Room under the last claim card, so the fixed button never covers it */

@@ -125,14 +125,40 @@ def condition_c_view(data): # Condition C: the summary as claim cards, each with
     # The same documents as A and B
     documents = condition_a_view(data)["documents"]
 
+    # The "Changes since last year" tab: last year's and this year's value of each item, taken from the
+    # documents (not from the AI summary). Only Condition C gets it (keeping_conditions_consistent.md).
+    # The document is the start of the element ID, e.g. "D3-S1-R1" -> "D3", so the page knows which tab to open.
+    changes = []
+    for change in data["year_on_year"]:
+        changes.append({
+            "item": change["item"],
+            "previous": change["previous"],
+            "current": change["current"],
+            "changed": change["changed"],
+            "previous_source": {
+                "doc_id": change["previous_source"].split("-")[0],
+                "element_id": change["previous_source"],
+            },
+            "current_source": {
+                "doc_id": change["current_source"].split("-")[0],
+                "element_id": change["current_source"],
+            },
+        })
+
     return {
         "set_id": data["set_id"],
         "client": data["client"],
         "condition": "C",
         "task_instruction": data["task_instruction"],
-        "summary": {"status": data["summary"]["status"]}, # only the "DRAFT" label: C has no prose
+        # The "DRAFT" label, and which claims make up each paragraph, so the "Full summary" view can
+        # put the claims back together as the same prose A and B show (the texts are in "claims")
+        "summary": {
+            "status": data["summary"]["status"],
+            "paragraph_claim_ids": data["summary"]["paragraph_claim_ids"],
+        },
         "claims": claims,
         "documents": documents,
+        "year_on_year": changes,
     }
 
 

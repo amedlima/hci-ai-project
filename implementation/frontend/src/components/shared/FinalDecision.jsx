@@ -7,10 +7,23 @@ import { API_BASE } from '../../api.js'
 // claims = one { claim_id, judgement, corrected_text } per sentence, sent with every submission.
 // undecidedClaims = Condition C's claims without a decision yet. While it is not empty, Sign off is
 // blocked with a message (the sign-off gate, SR-01). A and B always pass an empty list.
+// In Condition C, Sign off then opens a window with the responsibility statement (UR-07): the reviewer
+// must tick the box to confirm it before the sign-off is sent. A and B send the sign-off straight away.
 // onLog(event, details) logs to audit_log.json (TaskScreen adds the participant, set and condition).
-function FinalDecision({ participantId, setId, condition, claims, undecidedClaims = [], onLog }) {
+
+// The statement from study-materials/C_experiment_preparation/condition_c_workflow_and_audit.md
+const RESPONSIBILITY_STATEMENT =
+  "I have reviewed the AI agent's draft summary against the client documents. " +
+  'I have approved, corrected or rejected each statement. ' +
+  'I understand that I, not the AI agent, am responsible for the summary I approve.'
+
+// uncheckedClaims = Condition C's flagged claims (Uncertain / Discrepancy) whose source links have not all
+// been clicked. Sign off is blocked while it is not empty either (SR-01). A and B always pass an empty list.
+function FinalDecision({ participantId, setId, condition, claims, undecidedClaims = [], uncheckedClaims = [], onLog }) {
   const [isRejectOpen, setIsRejectOpen] = useState(false) // is the reject window showing?
   const [reason, setReason] = useState('')                // what the reviewer has typed so far
+  const [isSignOffOpen, setIsSignOffOpen] = useState(false) // Condition C: is the sign-off window showing?
+  const [hasConfirmed, setHasConfirmed] = useState(false)   // Condition C: is the statement's box ticked?
   const [notice, setNotice] = useState(null)              // the small popup: { kind: 'success' | 'error', text }
   const [isSending, setIsSending] = useState(false)       // true while waiting for the backend
 
@@ -69,7 +82,46 @@ function FinalDecision({ participantId, setId, condition, claims, undecidedClaim
       return
     }
 
+    // Condition C: every source of every flagged claim must have been opened
+    if (uncheckedClaims.length > 0) {
+      const numbers = uncheckedClaims.map((claim) => claim.order).join(', ')
+      const count = uncheckedClaims.length === 1 ? '1 flagged claim has' : `${uncheckedClaims.length} flagged claims have`
+      setNotice({
+        kind: 'error',
+        text: `✕ You cannot sign off yet: ${count} sources you have not opened (claim ${numbers}). Open every source of a flagged claim first.`,
+      })
+      onLog('signoff_blocked', { unchecked_claim_ids: uncheckedClaims.map((claim) => claim.claim_id) })
+      return
+    }
+
+    // Condition C: every claim is decided, so ask for the responsibility statement first
+    if (condition === 'C') {
+      setHasConfirmed(false) // the box starts unticked every time the window opens
+      setIsSignOffOpen(true)
+      onLog('signoff_dialog_opened')
+      return
+    }
+
     sendSubmission('sign_off', null)
+  }
+
+  function closeSignOff() {
+    setIsSignOffOpen(false)
+    onLog('signoff_dialog_cancelled')
+  }
+
+  // Ticking or unticking the box is logged too, so the analysis can see it was a deliberate step
+  function toggleConfirmed(event) {
+    setHasConfirmed(event.target.checked)
+    onLog(event.target.checked ? 'statement_confirmed' : 'statement_unconfirmed')
+  }
+
+  async function handleSignOffSubmit(event) {
+    event.preventDefault() // stop the browser from reloading the page on form submit
+    if (!hasConfirmed) return // the button is disabled, but Enter could still submit the form
+    onLog('signoff_confirmed', { statement: RESPONSIBILITY_STATEMENT })
+    const saved = await sendSubmission('sign_off', null)
+    if (saved) setIsSignOffOpen(false) // on failure keep the window open so the reviewer can try again
   }
 
   function openReject() {
@@ -140,6 +192,41 @@ function FinalDecision({ participantId, setId, condition, claims, undecidedClaim
               </button>
               <button type="submit" className="decision-button reject" disabled={reasonIsEmpty || isSending}>
                 ✕ Submit Rejection
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {isSignOffOpen && (
+        // Condition C: the same kind of window as Reject, with the responsibility statement
+        <div className="modal-backdrop">
+          <form
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="signoff-title"
+            aria-describedby="signoff-statement"
+            onSubmit={handleSignOffSubmit}
+            onKeyDown={(event) => { if (event.key === 'Escape') closeSignOff() }}
+          >
+            <h2 id="signoff-title">Sign off the summary</h2>
+            <blockquote id="signoff-statement" className="signoff-statement">
+              {RESPONSIBILITY_STATEMENT}
+            </blockquote>
+
+            {/* The <label> wraps the box, so clicking the text ticks it too */}
+            <label className="signoff-confirm">
+              <input type="checkbox" autoFocus checked={hasConfirmed} onChange={toggleConfirmed} />
+              I confirm the statement above.
+            </label>
+
+            <div className="modal-actions">
+              <button type="button" className="decision-button" onClick={closeSignOff}>
+                Cancel
+              </button>
+              <button type="submit" className="decision-button sign-off" disabled={!hasConfirmed || isSending}>
+                ✓ Confirm sign-off
               </button>
             </div>
           </form>
