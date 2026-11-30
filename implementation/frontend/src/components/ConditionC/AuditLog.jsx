@@ -59,13 +59,33 @@ function AuditLog({ participantId, setId, condition, client, claims, judgements,
       case 'sentence_selected': return d.automatic ? `${claim} selected automatically when the task opened` : `${claim} selected`
       case 'sentence_deselected': return `${claim} unselected`
       case 'source_opened': return `Source for ${claim} shown: ${elementName[d.element_id] ?? d.element_id}`
+      case 'changes_tab_opened':
+        return d.from_claim_id
+          ? `"Changes since last year" tab opened from ${claimNumber[d.from_claim_id] ?? d.from_claim_id}`
+          : '"Changes since last year" tab opened'
+      case 'full_summary_opened': return 'Full summary opened'
+      case 'full_summary_closed': return 'Full summary closed (back to claim cards)'
+      case 'full_summary_sentence_clicked': return `${claim} clicked in the full summary`
+      case 'change_source_opened':
+        return `Changes tab: ${d.which === 'previous' ? "last year's" : "this year's"} ${d.item} shown: ${elementName[d.element_id] ?? d.element_id}`
+      case 'claims_sorted': return d.sort_by === 'priority' ? 'Claims sorted by priority' : 'Claims sorted by claim number'
       case 'document_opened': return `Document ${d.doc_id} opened`
       case 'marked_correct': return `${claim} approved`
       case 'marked_incorrect': return `${claim} rejected`
       case 'mark_cleared': return `Decision on ${claim} undone`
       case 'correction_edited': return `${claim} corrected to: “${d.corrected_text}”`
       case 'sign_off_clicked': return 'Sign off clicked'
-      case 'signoff_blocked': return `Sign-off blocked: ${(d.undecided_claim_ids ?? []).map((id) => claimNumber[id]).join(', ')} not decided`
+      case 'signoff_blocked':
+        if (d.unchecked_claim_ids) {
+          return `Sign-off blocked: not every source opened for flagged ${d.unchecked_claim_ids.map((id) => claimNumber[id]).join(', ')}`
+        }
+        return `Sign-off blocked: ${(d.undecided_claim_ids ?? []).map((id) => claimNumber[id]).join(', ')} not decided`
+      case 'approve_blocked': return `Approving ${claim} blocked: ${d.sources_opened} of ${d.sources_total} sources opened`
+      case 'signoff_dialog_opened': return 'Sign-off window opened'
+      case 'signoff_dialog_cancelled': return 'Sign-off window cancelled'
+      case 'statement_confirmed': return 'Responsibility statement ticked'
+      case 'statement_unconfirmed': return 'Responsibility statement unticked'
+      case 'signoff_confirmed': return 'Sign-off confirmed: the reviewer accepted responsibility for the summary'
       case 'reject_opened': return 'Reject window opened'
       case 'reject_cancelled': return 'Reject window cancelled'
       case 'reject_submitted': return `Summary rejected with the reason: “${d.reason}”`

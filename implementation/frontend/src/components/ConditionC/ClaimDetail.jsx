@@ -7,10 +7,23 @@ import StatusBadge from './StatusBadge.jsx'
 //   "Undo"             -> removes the decision again
 // It uses the same four handlers as the "Mark as correct / incorrect" buttons in A and B, so all three
 // conditions save their answers in the same way (correct / incorrect + corrected text).
-// It remembers nothing itself: TaskScreen holds the judgement and does the logging.
-function ClaimDetail({ claim, total, judgement, onOpenSource, onMarkCorrect, onMarkIncorrect, onChangeCorrection, onFinishCorrection }) {
+// Flagged claims (Uncertain / Discrepancy, mustOpenSources = true) show a tick box next to every source link,
+// which is ticked once that link was clicked (openedElementIds). Approve is blocked until all are ticked;
+// showApproveWarning = true after the reviewer tried anyway: a small "not allowed" popup appears under
+// the Approve button (TaskScreen hides it again after a few seconds, or onCloseApproveWarning on ×).
+// comparesWithLastYear = true when one of the claim's sources is in last year's document: a link then
+// opens the "Changes since last year" tab (onOpenChanges). This comes from the agent's own sources, not
+// from the answer keys, and such claims are a mix of correct and wrong ones, so it gives nothing away.
+// It remembers nothing itself: TaskScreen holds the judgement, the clicked sources and does the logging.
+function ClaimDetail({
+  claim, total, judgement, mustOpenSources = false, openedElementIds = [], showApproveWarning = false,
+  comparesWithLastYear = false, onOpenChanges,
+  onCloseApproveWarning, onOpenSource, onMarkCorrect, onMarkIncorrect, onChangeCorrection, onFinishCorrection,
+}) {
   const status = judgement?.status ?? null
   const textareaId = `correction-${claim.claim_id}`
+  const openedCount = claim.sources.filter((source) => openedElementIds.includes(source.element_id)).length
+  const isApproveBlocked = mustOpenSources && openedCount < claim.sources.length
 
   // Undo = click the active decision again (the handlers remove a decision that is clicked twice)
   function undo() {
@@ -34,16 +47,39 @@ function ClaimDetail({ claim, total, judgement, onOpenSource, onMarkCorrect, onM
       </div>
 
       <h3>Sources used by the agent</h3>
+      {mustOpenSources && (
+        <p className="claim-sources-required">
+          This claim is flagged: open every source before approving it ({openedCount} of {claim.sources.length} opened).
+        </p>
+      )}
       <ul className="claim-detail-sources">
-        {claim.sources.map((source) => (
-          <li key={source.element_id}>
-            <button type="button" className="claim-detail-source" onClick={() => onOpenSource(source, claim.claim_id)}>
-              <strong>{source.section_ref}</strong> {source.label}
-              <span className="claim-detail-view">View ↗</span>
-            </button>
-          </li>
-        ))}
+        {claim.sources.map((source) => {
+          const isOpened = openedElementIds.includes(source.element_id)
+          return (
+            <li key={source.element_id}>
+              <button type="button" className="claim-detail-source" onClick={() => onOpenSource(source, claim.claim_id)}>
+                {/* Flagged claims only: an empty box, ticked once this link was clicked.
+                    The hidden text tells screen readers the same thing (not the icon alone, SR-02). */}
+                {mustOpenSources && (
+                  <span className={isOpened ? 'source-check opened' : 'source-check'}>
+                    <span aria-hidden="true">{isOpened ? '✓' : ''}</span>
+                    <span className="visually-hidden">{isOpened ? 'Opened: ' : 'Not opened yet: '}</span>
+                  </span>
+                )}
+                <strong>{source.section_ref}</strong> {source.label}
+                <span className="claim-detail-view">View ↗</span>
+              </button>
+            </li>
+          )
+        })}
       </ul>
+
+      {comparesWithLastYear && (
+        <button type="button" className="claim-compare-link" onClick={() => onOpenChanges(claim)}>
+          <span aria-hidden="true">⇄ </span>
+          This claim uses last year's record: compare with the changes made since last year
+        </button>
+      )}
 
       <h3>Your decision</h3>
       <div className="claim-decision-buttons" role="group" aria-label="Your decision on this claim">
@@ -67,6 +103,20 @@ function ClaimDetail({ claim, total, judgement, onOpenSource, onMarkCorrect, onM
           <button type="button" className="claim-undo" onClick={undo}>
             Undo
           </button>
+        )}
+
+        {/* Small popup under the Approve button after it was clicked too early.
+            role="alert" makes screen readers read it out as soon as it appears. */}
+        {showApproveWarning && isApproveBlocked && (
+          <div className="approve-popup" role="alert">
+            <span>
+              <strong>✕ Not allowed.</strong> Open all {claim.sources.length} sources of this flagged claim before
+              approving it ({openedCount} of {claim.sources.length} opened).
+            </span>
+            <button type="button" className="toast-close" aria-label="Close" onClick={onCloseApproveWarning}>
+              ×
+            </button>
+          </div>
         )}
       </div>
 

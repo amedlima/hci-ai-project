@@ -1497,8 +1497,8 @@
     {
       "item": "Directors and shareholders",
       "previous": "Helen Ashcombe (70%), Daniel Reyes (30%)",
-      "current": "None",
-      "changed": true,
+      "current": "No changes declared",
+      "changed": false,
       "previous_source": "D3-S1-R2",
       "current_source": "D1-S4-R3"
     },

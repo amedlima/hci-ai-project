@@ -7,8 +7,21 @@ import SetSelector from './SetSelector.jsx'
 import SummaryProse from '../ConditionA/SummaryProse.jsx'
 import SummaryWithSources from '../ConditionB/SummaryWithSources.jsx'
 import AuditLog from '../ConditionC/AuditLog.jsx'
+import ChangesView from '../ConditionC/ChangesView.jsx'
+import FullSummary from '../ConditionC/FullSummary.jsx'
 import ClaimDetail from '../ConditionC/ClaimDetail.jsx'
 import ClaimQueue from '../ConditionC/ClaimQueue.jsx'
+
+// Condition C: claims with these agent statuses are "flagged". Every one of their sources must be
+// opened by the reviewer before the claim can be approved, and before the task can be signed off (SR-01).
+const FLAGGED_STATUSES = ['Uncertain', 'Discrepancy']
+
+// Condition C: the id of the "Changes since last year" tab, used in activeDocId like a doc_id
+const CHANGES_TAB = 'changes'
+
+function isFlagged(claim) {
+  return FLAGGED_STATUSES.includes(claim.cue?.status)
+}
 
 // Loads one set for one condition from the backend and shows it:
 // the AI summary on the left; the set buttons, document tabs and document on the right.
@@ -23,6 +36,13 @@ function TaskScreen({ participantId, condition, onSelectCondition, setId, sets, 
   const [judgements, setJudgements] = useState({}) // { claim_id: { status: 'correct'|'incorrect', correctedText, loggedText } }
   const [scrollTarget, setScrollTarget] = useState(null) // B and C: { elementId, count } of the row to scroll to
   const [isAuditOpen, setIsAuditOpen] = useState(false) // Condition C: is the audit log window showing?
+  const [openedSources, setOpenedSources] = useState({}) // { claim_id: [element_id, ...] } source links the reviewer clicked
+  // C: the "not allowed" popup after Approve was blocked: { claimId, attempt }, or null when hidden.
+  // attempt goes up on every blocked click, so clicking again restarts the popup's timer.
+  const [approveWarning, setApproveWarning] = useState(null)
+  const [claimSort, setClaimSort] = useState('order') // C: claim cards sorted by 'order' (default) or 'priority'
+  const [changeHighlightId, setChangeHighlightId] = useState(null) // C: the row opened from the changes tab, or null
+  const [isFullSummaryOpen, setIsFullSummaryOpen] = useState(false) // C: left column shows the full summary instead of the cards
 
   useEffect(() => {
     let ignore = false // set to true if this request becomes outdated (see the return below)
@@ -75,6 +95,13 @@ function TaskScreen({ participantId, condition, onSelectCondition, setId, sets, 
     document.getElementById(scrollTarget.elementId)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   }, [scrollTarget])
 
+  // Hide the "not allowed" popup by itself after 4 seconds
+  useEffect(() => {
+    if (!approveWarning) return
+    const timer = setTimeout(() => setApproveWarning(null), 4000)
+    return () => clearTimeout(timer) // cancel the old timer if the popup is shown again
+  }, [approveWarning])
+
   // Logs one interaction, adding who did it and in which task
   function log(event, details = {}) {
     logEvent({ participant_id: participantId, set_id: setId, condition, event, details })
@@ -91,18 +118,72 @@ function TaskScreen({ participantId, condition, onSelectCondition, setId, sets, 
     log('audit_log_closed')
   }
 
-  // A document tab was clicked
+  // Condition C: the "Full summary" / "Claim cards" button next to "Audit log" switches the left column
+  function toggleFullSummary() {
+    setIsFullSummaryOpen(!isFullSummaryOpen)
+    log(isFullSummaryOpen ? 'full_summary_closed' : 'full_summary_opened')
+  }
+
+  // Condition C: a sentence in the full summary was clicked. It selects that claim in the middle column;
+  // the full summary stays open, so the reviewer can keep reading.
+  function selectFromFullSummary(claim) {
+    log('full_summary_sentence_clicked', { claim_id: claim.claim_id })
+    selectSentence(claim)
+  }
+
+  // Condition C: the "compare with the changes since last year" link under a claim's sources
+  function openChangesFromClaim(claim) {
+    setActiveDocId(CHANGES_TAB)
+    log('changes_tab_opened', { from_claim_id: claim.claim_id })
+  }
+
+  // Condition C: the "Sort by" selector above the claim cards was changed
+  function changeClaimSort(sortBy) {
+    setClaimSort(sortBy)
+    log('claims_sorted', { sort_by: sortBy })
+  }
+
+  // A document tab (or, in C, the "Changes since last year" tab) was clicked
   function selectDoc(docId) {
     setActiveDocId(docId)
-    log('document_opened', { doc_id: docId })
+    if (docId === CHANGES_TAB) log('changes_tab_opened')
+    else log('document_opened', { doc_id: docId })
+  }
+
+  // Condition C: a value in the changes table was clicked. Open its document and highlight that row.
+  // which = 'previous' (last year) or 'current' (this year).
+  // This does NOT tick a claim's source box: those count only clicks on the claim's own source links.
+  function openChangeSource(change, which) {
+    const source = which === 'previous' ? change.previous_source : change.current_source
+    setActiveDocId(source.doc_id)
+    setChangeHighlightId(source.element_id)
+    setScrollTarget((previous) => ({ elementId: source.element_id, count: (previous?.count ?? 0) + 1 }))
+    log('change_source_opened', { item: change.item, which, doc_id: source.doc_id, element_id: source.element_id })
   }
 
   // Condition B: open the document a source is in, and scroll to its row.
   // automatic = true when it was opened by clicking the sentence, false when a source link was clicked.
   function openSource(source, claimId, automatic = false) {
     setActiveDocId(source.doc_id)
+    setChangeHighlightId(null) // back to highlighting the claim's sources
     setScrollTarget((previous) => ({ elementId: source.element_id, count: (previous?.count ?? 0) + 1 }))
     log('source_opened', { claim_id: claimId, doc_id: source.doc_id, element_id: source.element_id, automatic })
+
+    // Remember the source link as clicked. Automatic opens (selecting a claim shows its first source)
+    // do not count: the reviewer must click every link themselves. Always builds a NEW object and array.
+    if (!automatic) {
+      setOpenedSources((previous) => {
+        const opened = previous[claimId] ?? []
+        if (opened.includes(source.element_id)) return previous // already ticked
+        return { ...previous, [claimId]: [...opened, source.element_id] }
+      })
+    }
+  }
+
+  // True when the reviewer has clicked every source link of this claim
+  function allSourcesOpened(claim) {
+    const opened = openedSources[claim.claim_id] ?? []
+    return claim.sources.every((source) => opened.includes(source.element_id))
   }
 
   // Clicking a sentence selects it (B and C: and opens its first source); clicking it again unselects it.
@@ -137,6 +218,18 @@ function TaskScreen({ participantId, condition, onSelectCondition, setId, sets, 
       log('mark_cleared', { claim_id: sentence.claim_id, previous })
       return
     }
+
+    // Condition C: a flagged claim cannot be approved until every one of its source links was clicked
+    if (condition === 'C' && isFlagged(sentence) && !allSourcesOpened(sentence)) {
+      setApproveWarning((previous) => ({ claimId: sentence.claim_id, attempt: (previous?.attempt ?? 0) + 1 }))
+      log('approve_blocked', {
+        claim_id: sentence.claim_id,
+        sources_opened: (openedSources[sentence.claim_id] ?? []).length,
+        sources_total: sentence.sources.length,
+      })
+      return
+    }
+
     setJudgement(sentence.claim_id, { status: 'correct', correctedText: '', loggedText: '' })
     log('marked_correct', { claim_id: sentence.claim_id, previous })
   }
@@ -177,8 +270,28 @@ function TaskScreen({ participantId, condition, onSelectCondition, setId, sets, 
   const allSentences = condition === 'C' ? data.claims : data.summary.paragraphs.flat()
   const selectedSentence = allSentences.find((sentence) => sentence.claim_id === selectedClaimId)
 
-  // The rows to highlight in yellow: every source of the selected sentence (only B has sources)
-  const highlightedIds = selectedSentence?.sources?.map((source) => source.element_id) ?? []
+  // The rows to highlight in yellow: the row just opened from the changes tab (C), otherwise
+  // every source of the selected sentence (B and C; A has no sources)
+  const highlightedIds = changeHighlightId
+    ? [changeHighlightId]
+    : selectedSentence?.sources?.map((source) => source.element_id) ?? []
+
+  // Condition C: the extra "Changes since last year" tab next to D1-D4
+  const changesTab = condition === 'C' && data.year_on_year
+    ? {
+        id: CHANGES_TAB,
+        label: 'Changes since last year',
+        content: <ChangesView changes={data.year_on_year} onOpenChangeSource={openChangeSource} />,
+      }
+    : null
+
+  // Condition C: last year's document(s), i.e. every document a "last year" value in the changes table
+  // comes from (D3 in the test sets, D2 in the practice set). A claim citing one of them gets the
+  // "compare with the changes since last year" link.
+  const previousYearDocIds = new Set((data.year_on_year ?? []).map((change) => change.previous_source.doc_id))
+  function comparesWithLastYear(claim) {
+    return claim.sources.some((source) => previousYearDocIds.has(source.doc_id))
+  }
 
   // What is sent with the final decision: one entry per sentence, unmarked ones as null
   const claimsForSubmission = allSentences.map((sentence) => {
@@ -193,6 +306,9 @@ function TaskScreen({ participantId, condition, onSelectCondition, setId, sets, 
   // Condition C sign-off gate: the claims without a decision yet (always empty in A and B,
   // so sign-off is never blocked there)
   const undecidedClaims = condition === 'C' ? data.claims.filter((claim) => !judgements[claim.claim_id]) : []
+
+  // ...and the flagged claims whose source links have not all been clicked yet (also always empty in A and B)
+  const uncheckedClaims = condition === 'C' ? data.claims.filter((claim) => isFlagged(claim) && !allSourcesOpened(claim)) : []
 
   // The same four callbacks for the buttons under the selected sentence, in A and B
   const claimHandlers = {
@@ -231,13 +347,25 @@ function TaskScreen({ participantId, condition, onSelectCondition, setId, sets, 
             claimHandlers={claimHandlers}
           />
         )}
-        {condition === 'C' && (
+        {condition === 'C' && isFullSummaryOpen && (
+          <FullSummary
+            status={data.summary.status}
+            paragraphIds={data.summary.paragraph_claim_ids}
+            claims={data.claims}
+            judgements={judgements}
+            selectedClaimId={selectedClaimId}
+            onSelectClaim={selectFromFullSummary}
+          />
+        )}
+        {condition === 'C' && !isFullSummaryOpen && (
           <ClaimQueue
             status={data.summary.status}
             claims={data.claims}
             selectedClaimId={selectedClaimId}
             judgements={judgements}
+            sortBy={claimSort}
             onSelectClaim={selectSentence}
+            onChangeSort={changeClaimSort}
           />
         )}
       </section>
@@ -250,6 +378,12 @@ function TaskScreen({ participantId, condition, onSelectCondition, setId, sets, 
               claim={selectedSentence}
               total={data.claims.length}
               judgement={judgements[selectedSentence.claim_id]}
+              mustOpenSources={isFlagged(selectedSentence)}
+              openedElementIds={openedSources[selectedSentence.claim_id] ?? []}
+              showApproveWarning={approveWarning?.claimId === selectedSentence.claim_id}
+              onCloseApproveWarning={() => setApproveWarning(null)}
+              comparesWithLastYear={comparesWithLastYear(selectedSentence)}
+              onOpenChanges={openChangesFromClaim}
               onOpenSource={openSource}
               {...claimHandlers}
             />
@@ -266,6 +400,7 @@ function TaskScreen({ participantId, condition, onSelectCondition, setId, sets, 
           activeDocId={shownDocId}
           onSelectDoc={selectDoc}
           highlightedIds={highlightedIds}
+          extraTab={changesTab}
         />
         <FinalDecision
           participantId={participantId}
@@ -273,15 +408,26 @@ function TaskScreen({ participantId, condition, onSelectCondition, setId, sets, 
           condition={condition}
           claims={claimsForSubmission}
           undecidedClaims={undecidedClaims}
+          uncheckedClaims={uncheckedClaims}
           onLog={log}
         />
       </section>
 
-      {/* Condition C only: the audit log button (bottom left corner) and its window */}
+      {/* Condition C only: the audit log and full summary buttons (bottom left corner), and the audit log window */}
       {condition === 'C' && (
-        <button type="button" className="decision-button audit-log-button" onClick={openAuditLog}>
-          ☰ Audit log
-        </button>
+        <div className="c-corner-buttons">
+          <button type="button" className="decision-button" onClick={openAuditLog}>
+            ☰ Audit log
+          </button>
+          <button
+            type="button"
+            className={isFullSummaryOpen ? 'decision-button active' : 'decision-button'}
+            aria-pressed={isFullSummaryOpen}
+            onClick={toggleFullSummary}
+          >
+            {isFullSummaryOpen ? '▦ Back to claim cards' : '¶ Full summary'}
+          </button>
+        </div>
       )}
       {condition === 'C' && isAuditOpen && (
         <AuditLog
